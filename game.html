@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Let the Children Dig: Bedtime Beneath the Mountain</title>
+    <style>
+        /* Base page styles */
+        body {
+            margin: 10px;
+            padding: 20px 0;
+            background: #0b0b0b;   /* dark background */
+            color: #e6e6e6;
+            font-family: monospace;
+            font-size: 18px;        /* base font size */
+            min-height: 100%;
+        }
+
+        /* Main container */
+        #mainContainer {
+            width: 650px;       /* fixed width for the game area */
+            margin: 0 auto;     /* center horizontally */
+        }
+
+        /* Resource box */
+        #resources {
+            border: 1px solid #333;
+            background: #111;
+            display: flex;
+            flex-wrap: wrap;       /* allow items to wrap to next line */
+            justify-content: space-between; /* space between items */
+            padding: 10px;
+        }
+
+        /* Each resource item */
+        .resource-item {
+            width: 48%;          /* two items per row with some spacing */
+            margin-bottom: 8px;
+            text-align: left;
+        }
+
+        /* Resource box */
+        #resources {
+            border: 1px solid #333;
+            background: #111;
+        }
+
+        /* Timer box */
+        #timer {
+            border: 1px solid #333;
+            background: #111;
+            padding: 10px;
+        }
+
+        /* Log box */
+        #log {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #333;
+            background: #111;
+            text-align: left;   /* messages align left for readability */
+            padding: 10px;
+        }
+
+        /* Important messages container */
+        #importantLog {
+            border: 2px solid #660000;
+            background-color: #140000; /* dark red */
+            color: #ffaaaa;
+            min-height: 40px;
+            font-weight: bold;
+        }
+
+        /* Paragraphs inside importantLog */
+        #importantLog p {
+            margin: 0;
+            padding: 0;
+            text-align: center; /* center text inside box */
+        }
+
+        /* Buttons */
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            margin: 10px 0;
+        }
+
+        button {
+            font-size: 18px;
+            background: #1a1a1a;
+            color: #eee;
+            border: 1px solid #444;
+            padding: 8px 14px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        button:hover {
+            background: #2a2a2a;
+        }
+
+        input[type="range"] {
+            vertical-align: middle;
+        }
+
+        /* Scrollbar for log */
+        #log::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #log::-webkit-scrollbar-track {
+            background: #111;
+        }
+
+        #log::-webkit-scrollbar-thumb {
+            background-color: #444;
+            border-radius: 4px;
+        }
+
+        /* Title */
+        h1 {
+            margin: 20px 0;
+            font-size: 28px;
+        }
+    </style>
+</head>
+<body>
+    <div id="mainContainer">
+        <h1><center>Let the Children Dig</center></h1>
+
+        <div id="resources"></div>
+        <div id="log"></div>
+        <div id="timer"></div>
+
+        <div id="controls">
+            <button onclick="hireChild(event)">Hire a child</button>
+            <button onclick="sellAll()">Sell All</button>
+            <button onclick="hireManager()">Hire a Manager</button>
+            <button id="layerButton" onclick="increaseDepth()">Dig to Layer 2</button>
+            <button onclick="toggleMusic()">Toggle Music</button>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="1" onchange="updateMusicVolume()">
+        </div>
+
+        <div id="importantLog">
+            <p></p>
+        </div>
+    </div>
+
+    <script>
+        let death_chance = 0.00001; // chance per child per second
+        let layer = 0;
+
+        const resources = {
+            top: 0,
+            coal: 0.0,
+            iron: 0.0,
+            gold: 0.0,
+            diamond: 0.0,
+            children: 0,
+            managers: 0,
+            money: 300.0,
+            time: 0.0
+        };
+
+        const prices = {
+            coal: 5.0,
+            iron: 20.0,
+            gold: 100.0,
+            diamond: 1000.0,
+            children: 0,
+            manager: 10000,
+            money: 1000.0
+        };
+
+        let musicPlaying = true;
+        let music = new Audio("./music.mp3");
+        music.loop = true;
+
+        function increaseDepth() {
+            if (layer < 10) {
+                const depthMessages = [
+                    "The air grows colder.",
+                    "The light struggles to follow.",
+                    "The rock feels soft here.",
+                    "Something shifts in the walls.",
+                    "The tunnel does not echo correctly.",
+                    "No one remembers the entrance.",
+                    "The mine is breathing."
+                ];
+                const msg = depthMessages[Math.floor(Math.random() * depthMessages.length)];
+
+                if (layer < 10) {
+                    if (resources.children >= 1000 && layer == 0) {
+                        layer += 1;
+                        document.getElementById("layerButton").textContent = `Dig to Layer ${layer + 1}`;
+                        log(`Layer ${layer}: ${msg}`);
+                    } else if (resources.children >= 10000 && layer == 1) {
+                        layer += 1;
+                        document.getElementById("layerButton").textContent = `Dig to Layer ${layer + 1}`;
+                    } else {
+                        log("You do not have enough children to dig deeper.");
+                    }
+                } else {
+                    document.getElementById("layerButton").textContent = "Maximum Depth";
+                }
+            } else {
+                log("You have reached the maximum depth.");
+                document.getElementById("layerButton").textContent = "Maximum Depth";
+            }
+        }
+
+        function log(text) {
+            const logElement = document.getElementById("log");
+            const paragraph = document.createElement("p");
+            paragraph.textContent = text;
+            logElement.appendChild(paragraph);
+
+            while (logElement.children.length > 100) {
+                logElement.removeChild(logElement.firstChild);
+            }
+
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        function logImportant(text) {
+            const importantLog = document.getElementById("importantLog");
+            importantLog.innerHTML = "";
+            const messageParagraph = document.createElement("p");
+            messageParagraph.textContent = text;
+            importantLog.appendChild(messageParagraph);
+        }
+
+        function updateResources() {
+            const resourcesElement = document.getElementById("resources");
+            resourcesElement.innerHTML = "";
+
+            Object.entries(resources).forEach(([key, value]) => {
+                if (key === "time") return;  // skip showing time
+
+                const div = document.createElement("div");
+                div.className = "resource-item";
+                div.textContent = `${key}: ${value.toFixed(1)}`;
+                resourcesElement.appendChild(div);
+            });
+        }
+
+        function updateTimer() {
+            const timerElement = document.getElementById("timer");
+            timerElement.innerHTML = "";
+            const paragraph = document.createElement("p");
+            paragraph.textContent = `Time passed: ${resources.time.toFixed(2)} seconds`;
+            timerElement.appendChild(paragraph);
+        }
+
+        function sellAll() {
+            resources.money += resources.coal * prices.coal;
+            resources.money += resources.iron * prices.iron;
+            resources.money += resources.gold * prices.gold;
+            resources.money += resources.diamond * prices.diamond;
+            resources.coal = 0.0;
+            resources.iron = 0.0;
+            resources.gold = 0.0;
+            resources.diamond = 0.0;
+            updateResources();
+            if (resources.money > resources.top) resources.top = resources.money;
+        }
+
+        function hireChild(event) {
+            const costPerChild = 100;
+            
+            if (event.shiftKey) {
+                const maxChildren = Math.floor(resources.money / costPerChild);
+                if (maxChildren <= 0) { log("You cannot afford any children."); return; }
+                resources.children += maxChildren;
+                resources.money -= maxChildren * costPerChild;
+                log(`You hired ${maxChildren} children at once!`);
+            } else {
+                if (resources.money < costPerChild) { 
+                    //log("You cannot hire more children."); 
+                    return; }
+                resources.children += 1;
+                resources.money -= costPerChild;
+                log("You hired a child.")
+            }
+            updateResources();
+        }
+
+        function hireManager() {
+            if (resources.money <= 9999) { log("You cannot afford a manager."); return; }
+            resources.managers += 1;
+            resources.money -= 10000;
+            log("You have hired a manager.");
+            updateResources();
+        }
+
+        function toggleMusic() {
+            musicPlaying = !musicPlaying;
+            if (musicPlaying) music.play(); else music.pause();
+        }
+
+        function updateMusicVolume() {
+            music.volume = document.getElementById("volumeSlider").value;
+        }
+
+        let lastTime = performance.now();
+        let speed = 100.0; // Change this to change game speed.
+        let deltaSpeed = 0.0;
+
+        function updateUpdateTime() {
+            const currentTime = performance.now();
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+            deltaSpeed = speed * deltaTime;
+            resources.time += deltaTime;
+        }
+
+        let lastLoggedMessage = "";
+
+        const messagesHappy = 
+        [ 
+            "A child has found a shiny rock.",
+            "A child has made a pencil out of coal.",
+            "A child has found a large coal deposit.", 
+            "A child has struck gold!", 
+            "A child has dug up a large iron ore.", 
+            "A child has hit a pocket of sparkling gems.", 
+            "A child has found hidden treasure.", 
+            "A child has made a new friend while mining.", 
+            "A child has found a new tunnel to explore.", 
+            "A child has uncovered a glowing crystal.", 
+            "A child has built a tiny castle from stones.", 
+            "A child has discovered a warm underground spring.", 
+            "A child is humming happily while digging.", 
+            "A child found a fossil and named it.", 
+            "A child says today feels lucky.", 
+            "A child polished a gem until it shined like a star.", 
+            "A child found a perfectly round pebble.", 
+            "A child started a game to see who can dig fastest.", 
+            "A child swears they saw the walls sparkle back." 
+        ];
+        const messagesNeutral = [
+            "The children must work harder.", 
+            "DIG, CHILD!, DIG!", 
+            "It is pitch black.", 
+            "The children are getting tired.", 
+            "The children are taking a short break to rest.", 
+            "The music has stopped. The children are confused.", 
+            "The children are becoming restless.", 
+            "A child has drawn a new picture. It's pure black.", 
+            "The lantern flickers but does not go out.", 
+            "Dust fills the air.", 
+            "The tunnel stretches on.", 
+            "The sound of digging echoes endlessly.", 
+            "Time passes without notice.", 
+            "No one speaks for a while.", 
+            "The children listen to the rocks settling.", 
+            "A distant drip counts the seconds.", 
+            "The air is still and heavy.", 
+            "The path behind them looks the same as ahead.", 
+            "Boots scrape against loose gravel.", 
+            "Someone sighs and keeps digging." 
+        ]; 
+        const messagesBad = [
+            "A child has fallen into a hole.", 
+            "A child is scared.", 
+            "The children are planning a rebellion.", 
+            "The echoes of a lost child's voice can be heard.", 
+            "A child has dug into a toxic gas pocket.", 
+            "A child has hit a hard rock and cannot continue.", 
+            "A child has become lost in a deep tunnel.", 
+            "A child has gotten into a fight with another child.", 
+            "A child is feeling sad and lonely.", 
+            "The children have lost all hope.", 
+            "A child has become sick from eating too much dirt.", 
+            "A tunnel collapses somewhere far away.", 
+            "A lantern shatters in the dark.", 
+            "A child refuses to move.", 
+            "Someone starts crying and cannot stop.", 
+            "The air grows thin.", 
+            "A shadow moves when no one is looking.", 
+            "A child says they heard something breathing.", 
+            "The ground trembles slightly.", 
+            "The exit cannot be remembered." ];
+        const messagesRich = [
+            "The tunnels glitter with impossible wealth.", 
+            "The children stand atop a mountain of gold.", 
+            "A chamber of diamonds blinds the lantern light.", 
+            "The mine hums with abundance.", 
+            "A child has discovered a diamond vein.", 
+            "The children laugh in a cathedral of jewels.", 
+            "Rich veins stretch farther than anyone can map.", 
+            "The air itself feels heavy with treasure.", 
+            "A child says they never want to leave this place.", 
+            "The mine promises endless riches.", 
+            "Even the walls sparkle.", 
+            "Gold dust falls like snow.", 
+            "Every swing reveals another miracle.", 
+            "The floor is paved in coins.", 
+            "A river of silver cuts through the cavern.", 
+            "Treasure piles higher than the children can climb.", 
+            "The lantern light multiplies a thousand times.", 
+            "Jewels crunch softly underfoot.", 
+            "The ceiling drips liquid gold.", 
+            "A child fills their pockets and they refill instantly.", 
+            "Wealth blooms from every crack in the stone." 
+        ];
+
+        function generateRandomMessage() {
+            let messages;
+            if (resources.top < 5000) { messages = messagesHappy; logImportant("The Children Are Happy."); }
+            else if (resources.top < 20000) { messages = messagesNeutral; logImportant("The Children Are Neutral."); }
+            else if (resources.top < 50000) { messages = messagesBad; logImportant("The Children Have Lost All Hope."); }
+            else { messages = messagesRich; logImportant("The Children Are Rich!"); }
+
+            let idx;
+            do { idx = Math.floor(Math.random() * messages.length); } while (messages[idx] === lastLoggedMessage);
+            lastLoggedMessage = messages[idx];
+            log(messages[idx]);
+        }
+
+        let lastMessageTime = 0;          // global variable
+        const minMessageInterval = 7.0;   // seconds between messages
+
+        let managerSpawnTimer = 0;
+
+        setInterval(() => {
+            const dt = deltaSpeed * 1/60;
+            updateTimer();
+            updateResources();
+            updateMusicVolume();
+            updateUpdateTime();
+
+        if (resources.children > 0) {
+            const currentTime = resources.time;
+            const timeSinceLast = currentTime - lastMessageTime;
+
+            if (timeSinceLast >= minMessageInterval) {
+                // random chance increases the longer since last message
+                const baseProbability = 0.01; // 1% chance per eligible frame
+                const probabilityThisFrame = baseProbability * (timeSinceLast / minMessageInterval);
+
+                if (Math.random() < probabilityThisFrame) {
+                    generateRandomMessage();
+                    lastMessageTime = currentTime;
+                }
+            }
+        }
+
+
+            managerSpawnTimer += dt;
+            if (managerSpawnTimer >= 1) {
+                const secondsPassed = Math.floor(managerSpawnTimer);
+                if (resources.money > 100) {
+                    resources.children += secondsPassed * resources.managers;
+                    resources.money -= 100 * secondsPassed * resources.managers;
+                }
+                managerSpawnTimer -= secondsPassed;
+            }
+
+            if (layer == 0) {
+                resources.coal += 1 * dt * resources.children / 10;
+                if (Math.random() < dt * resources.children / 50) { 
+                    resources.iron += 1.0; 
+                    if (resources.children <= 50){
+                        log ("A child has found a chunk of iron!")
+                    }
+                    else{
+                        return
+                    }
+
+                }
+                if (Math.random() < dt * resources.children / 200) { 
+                    resources.gold += 1.0; 
+                    log ("A child has struck gold!")
+                }
+                if (Math.random() < dt * resources.children / 1000) { 
+                    resources.diamond += 1.0; 
+                    log ("A child has mined a diamond!")
+                }
+            }
+            else if (layer == 1) {
+                resources.coal += 1 * dt * resources.children / 7.5;
+                if (Math.random() < dt * resources.children / 50) { 
+                    resources.iron += 1.0; 
+                }
+                if (Math.random() < dt * resources.children / 100) { 
+                    resources.gold += 1.0; 
+                    log ("A child has struck gold!")
+                }
+                if (Math.random() < dt * resources.children / 500) { 
+                    resources.diamond += 1.0; 
+                    log ("A child has mined a diamond!")
+                }
+            }
+            else if (layer == 2) {
+                resources.coal += 1 * dt * resources.children / 5;
+                if (Math.random() < dt * resources.children / 25) { 
+                    resources.iron += 1.0; 
+                }
+            } 
+            else if (layer == 3) {
+                resources.coal += 1 * dt * resources.children / 2.5;
+                if (Math.random() < dt * resources.children / 10) { 
+                    resources.iron += 1.0; 
+                }
+            } 
+            else if (layer == 4) {
+                resources.coal += 1 * dt * resources.children / 5;
+            } 
+            else if (layer == 5) {
+                resources.coal += 1 * dt * resources.children / 7.5;
+            } 
+            else if (layer == 6) {
+                resources.coal += 1 * dt * resources.children / 10;
+            } 
+            else if (layer == 7) {
+                resources.coal += 1 * dt * resources.children / 20;
+            } 
+            else if (layer == 8) {
+                resources.coal += 1 * dt * resources.children / 30;
+            } 
+            else if (layer == 9) {
+                resources.coal += 1 * dt * resources.children / 40;
+            } 
+            else {
+                resources.coal += 1 * dt * resources.children / 5;
+            }
+
+        const deathMessages = [ 
+            "A child has died from exhaustion.", 
+            "A child has fallen ill and died.", 
+            "A child has been eaten by a subterranean predator.", 
+            "A child has been crushed by a falling rock.", 
+            "A child has perished.", 
+            "A child wandered too deep and never returned.", 
+            "A tunnel collapsed without warning.", 
+            "A child forgot how to breathe.", 
+            "A child dissolved into the darkness.", 
+            "A child was claimed by the mine.", 
+            "A child vanished between two rocks.", 
+            "A child dug straight down and did not stop.", 
+            "A child became part of the wall.", 
+            "A child followed a voice and disappeared.", 
+            "A child slipped and fell forever.", 
+            "A child was buried in a cave-in.", 
+            "A child lay down and would not get back up.", 
+            "The mine kept a child.", 
+            "A child faded into the dust.", 
+            "A child closed their eyes underground.", 
+            "A child lost his best friend." 
+        ]; 
+        
+        if (top > 50000) { 
+            death_chance = 0.0000001; // chance per child per second 
+        }
+        
+        // Death logic (fixed per child, independent)
+        let deaths = 0;
+        for (let i = 0; i < resources.children;i++) {
+            if (Math.random() < death_chance * deltaSpeed) {
+                deaths += 1;
+            }
+        }
+
+        if (deaths > 0) {
+            resources.children = Math.max(0, resources.children - deaths);
+            for (let i = 0; i < deaths; i++){
+                const deathMessage = deathMessages[Math.floor(Math.random() * deathMessages.length)];
+                log(deathMessage);
+            }
+        }
+
+            
+
+        }, 60);
+        
+    </script>
+</body>
+</html>
